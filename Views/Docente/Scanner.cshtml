@@ -1,0 +1,1112 @@
+@model List<ClaseActivaViewModel>
+
+<!-- Cargar librería jsQR para detección QR -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+<div class="scanner-container">
+    <div class="scanner-header">
+        <div class="header-content">
+            <h1><i class="fas fa-mobile-alt"></i> Escáner QR Docente</h1>
+            <p>Escanea los códigos QR de los estudiantes para registrar asistencia</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn-secondary" onclick="toggleCamera()">
+                <i class="fas fa-camera"></i>
+                <span id="cameraToggleText">Activar Cámara</span>
+            </button>
+        </div>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon"><i class="fas fa-book"></i></div>
+            <h3>No tienes clases activas</h3>
+            <p>Necesitas tener al menos una clase activa para usar el escáner de asistencia.</p>
+            <div class="empty-actions">
+                <a href="/workflow" class="btn-primary">Crear Nueva Clase</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Selección de Clase -->
+        <div class="class-selection">
+            <h2><i class="fas fa-book-open"></i> Selecciona la Clase</h2>
+            <div class="classes-grid">
+                @foreach (var clase in Model)
+                {
+                    <div class="class-option" data-class-id="@clase.Id" onclick="selectClass(@clase.Id, '@clase.Nombre')">
+                        <div class="class-info">
+                            <h4>@clase.Nombre</h4>
+                            <p>@clase.RamoNombre - @clase.CursoNombre</p>
+                            <small>Iniciada: @clase.HoraInicio.ToString("HH:mm") • @clase.MinutosTranscurridos min</small>
+                        </div>
+                        <div class="class-indicator">
+                            @if (clase.MinutosTranscurridos <= 20)
+                            {
+                                <span class="status-badge on-time">A tiempo</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge late">Tardanza</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Escáner QR -->
+        <div class="qr-scanner" id="qrScanner" style="display: none;">
+            <div class="scanner-content">
+                <div class="selected-class" id="selectedClassInfo">
+                    <!-- Se llenará dinámicamente -->
+                </div>
+
+                <div class="scanner-area">
+                    <div class="camera-container">
+                        <video id="cameraFeed" autoplay playsinline></video>
+                        <canvas id="qrCanvas" style="display: none;"></canvas>
+                        <div class="scanner-overlay">
+                            <div class="scanner-frame"></div>
+                            <p class="scanner-instruction">Coloca el código QR del estudiante dentro del marco</p>
+                        </div>
+                    </div>
+
+                    <div class="scanner-controls">
+                        <button class="btn-secondary" onclick="switchCamera()">
+                            <i class="fas fa-sync-alt"></i>
+                            Cambiar Cámara
+                        </button>
+                        <button class="btn-outline" onclick="manualEntry()">
+                            <i class="fas fa-keyboard"></i>
+                            Entrada Manual
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Resultados de Escaneo -->
+                <div class="scan-results" id="scanResults">
+                    <h3><i class="fas fa-clipboard-list"></i> Asistencias Registradas</h3>
+                    <div class="results-list" id="resultsList">
+                        <!-- Se llenará dinámicamente -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Entrada Manual -->
+        <div class="modal" id="manualEntryModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-edit"></i> Registro Manual de Asistencia</h3>
+                    <button class="modal-close" onclick="closeModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="studentCode">Código del Estudiante:</label>
+                        <input type="text" id="studentCode" placeholder="Ej: EST000001" pattern="[Ee][Ss][Tt][0-9]{6}" title="Formato: EST seguido de 6 dígitos" maxlength="9" style="text-transform: uppercase;">
+                    </div>
+                    <div class="form-group">
+                        <label for="justification">Justificación (opcional):</label>
+                        <textarea id="justification" placeholder="Razón del registro manual..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+                    <button class="btn-primary" onclick="registerManual()">Registrar Asistencia</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+.scanner-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.scanner-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 30px;
+    gap: 20px;
+}
+
+.header-content h1 {
+    margin: 0 0 10px 0;
+    color: var(--text-primary);
+    font-size: 2.2em;
+}
+
+.header-content p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 1.1em;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: var(--bg-primary);
+    border-radius: 15px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+}
+
+.empty-icon {
+    font-size: 4em;
+    margin-bottom: 20px;
+    opacity: 0.6;
+}
+
+.empty-state h3 {
+    color: var(--text-primary);
+    margin-bottom: 15px;
+    font-size: 1.8em;
+}
+
+.empty-state p {
+    color: var(--text-secondary);
+    margin-bottom: 30px;
+    font-size: 1.1em;
+}
+
+.class-selection {
+    margin-bottom: 30px;
+}
+
+.class-selection h2 {
+    color: var(--text-primary);
+    margin-bottom: 20px;
+}
+
+.classes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 20px;
+}
+
+.class-option {
+    background: var(--bg-primary);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.class-option:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.class-option.selected {
+    border-color: var(--success);
+    background: var(--success-bg);
+}
+
+.class-info {
+    flex: 1;
+}
+
+.class-info h4 {
+    margin: 0 0 8px 0;
+    color: var(--text-primary);
+    font-size: 1.3em;
+}
+
+.class-info p {
+    margin: 0 0 8px 0;
+    color: var(--text-secondary);
+    font-size: 1em;
+}
+
+.class-info small {
+    color: var(--text-muted);
+    font-size: 0.9em;
+}
+
+.class-indicator {
+    margin-left: 15px;
+}
+
+.status-badge {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.8em;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-badge.on-time {
+    background: var(--success);
+    color: var(--text-on-primary);
+}
+
+.status-badge.late {
+    background: var(--warning);
+    color: var(--text-on-primary);
+}
+
+.qr-scanner {
+    background: var(--bg-primary);
+    border-radius: 15px;
+    padding: 30px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+}
+
+.selected-class {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 30px;
+}
+
+.scanner-area {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 30px;
+    margin-bottom: 30px;
+}
+
+.camera-container {
+    position: relative;
+    background: #000;
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 4/3;
+}
+
+#cameraFeed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.scanner-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+}
+
+.scanner-frame {
+    width: 200px;
+    height: 200px;
+    border: 3px solid #27ae60;
+    border-radius: 10px;
+    position: relative;
+    animation: pulse 2s infinite;
+}
+
+.scanner-frame::before,
+.scanner-frame::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border: 3px solid #27ae60;
+}
+
+.scanner-frame::before {
+    top: -3px;
+    left: -3px;
+    border-right: none;
+    border-bottom: none;
+}
+
+.scanner-frame::after {
+    bottom: -3px;
+    right: -3px;
+    border-left: none;
+    border-top: none;
+}
+
+@@keyframes pulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+}
+
+.scanner-instruction {
+    color: white;
+    background: rgba(0,0,0,0.7);
+    padding: 10px 20px;
+    border-radius: 6px;
+    margin-top: 20px;
+    text-align: center;
+    font-size: 0.9em;
+}
+
+.scanner-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.scan-results {
+    border-top: 1px solid #e9ecef;
+    padding-top: 20px;
+}
+
+.scan-results h3 {
+    margin: 0 0 20px 0;
+    color: var(--text-primary);
+}
+
+.results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.result-item {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.result-item.success {
+    border-color: var(--success);
+    background: var(--success-bg);
+}
+
+.result-item.warning {
+    border-color: var(--warning);
+    background: var(--warning-bg);
+}
+
+.result-item.error {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+}
+
+.result-info {
+    flex: 1;
+}
+
+.result-info h5 {
+    margin: 0 0 5px 0;
+    color: var(--text-primary);
+}
+
+.result-info p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.9em;
+}
+
+.result-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.result-badge.presente {
+    background: var(--success);
+    color: var(--text-on-primary);
+}
+
+.result-badge.tardanza {
+    background: var(--warning);
+    color: var(--text-on-primary);
+}
+
+.result-badge.manual {
+    background: var(--primary);
+    color: var(--text-on-primary);
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background: var(--bg-primary);
+    margin: 50px auto;
+    padding: 0;
+    border-radius: 10px;
+    width: 90%;
+    max-width: 500px;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--border);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: var(--text-muted);
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1em;
+    transition: var(--transition);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.form-group textarea {
+    height: 80px;
+    resize: vertical;
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 15px;
+    padding: 20px;
+    border-top: 1px solid var(--border);
+}
+
+/* Buttons */
+.btn-primary, .btn-secondary, .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: var(--transition);
+    border: none;
+    cursor: pointer;
+    font-size: 0.95em;
+}
+
+.btn-primary {
+    background: var(--primary-gradient);
+    color: var(--text-on-primary);
+    box-shadow: var(--shadow);
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.btn-secondary {
+    background: var(--text-muted);
+    color: var(--text-on-primary);
+}
+
+.btn-secondary:hover {
+    background: var(--text-secondary);
+    transform: translateY(-1px);
+}
+
+.btn-outline {
+    background: transparent;
+    color: var(--primary);
+    border: 2px solid var(--primary);
+}
+
+.btn-outline:hover {
+    background: var(--primary);
+    color: var(--text-on-primary);
+}
+
+/* Responsive */
+@@media (max-width: 768px) {
+    .scanner-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .classes-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .scanner-area {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+    
+    .scanner-controls {
+        flex-direction: row;
+    }
+    
+    .class-option {
+        flex-direction: column;
+        text-align: center;
+        gap: 15px;
+    }
+}
+
+@@media (max-width: 480px) {
+    .scanner-container {
+        padding: 15px;
+    }
+    
+    .qr-scanner {
+        padding: 20px;
+    }
+    
+    .modal-content {
+        margin: 20px auto;
+        width: 95%;
+    }
+}
+</style>
+
+<script>
+let selectedClassId = null;
+let stream = null;
+let isScanning = false;
+
+// Variables para el escáner QR
+let codeReader = null;
+
+function selectClass(classId, className) {
+    selectedClassId = classId;
+    
+    // Actualizar visualización
+    document.querySelectorAll('.class-option').forEach(option => {
+        option.classList.remove('selected');
+    });
+    
+    document.querySelector(`[data-class-id="${classId}"]`).classList.add('selected');
+    
+    // Mostrar información de clase seleccionada
+    const selectedClassInfo = document.getElementById('selectedClassInfo');
+    selectedClassInfo.innerHTML = `
+        <h3><i class="fas fa-book-open"></i> Clase Seleccionada: ${className}</h3>
+        <p>Los estudiantes que escanees serán registrados para esta clase.</p>
+        <div class="class-actions">
+            <button class="btn-primary" onclick="startScanning()">
+                <i class="fas fa-qrcode"></i>
+                Iniciar Escaneo
+            </button>
+        </div>
+    `;
+
+    // Mostrar escáner
+    document.getElementById('qrScanner').style.display = 'block';
+}
+
+function startScanning() {
+    if (!selectedClassId) {
+        alert('Primero selecciona una clase');
+        return;
+    }
+    
+    isScanning = true;
+    startCamera();
+    loadExistingAttendance();
+}
+
+async function startCamera() {
+    try {
+        const constraints = {
+            video: {
+                facingMode: 'environment' // Cámara trasera preferida
+            }
+        };
+        
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        const video = document.getElementById('cameraFeed');
+        video.srcObject = stream;
+        
+        updateCameraToggle(true);
+        
+        // Iniciar detección QR
+        startQRDetection();
+        
+    } catch (error) {
+        console.error('Error accediendo a la cámara:', error);
+        alert('No se pudo acceder a la cámara. Verifica los permisos.');
+    }
+}
+
+function stopCamera() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        updateCameraToggle(false);
+    }
+    isScanning = false;
+}
+
+function updateCameraToggle(isActive) {
+    const toggleText = document.getElementById('cameraToggleText');
+    if (isActive) {
+        toggleText.textContent = 'Desactivar Cámara';
+    } else {
+        toggleText.textContent = 'Activar Cámara';
+    }
+}
+
+function toggleCamera() {
+    if (stream) {
+        stopCamera();
+    } else {
+        startCamera();
+    }
+}
+
+function startQRDetection() {
+    const video = document.getElementById('cameraFeed');
+    const canvas = document.getElementById('qrCanvas');
+    const context = canvas.getContext('2d');
+    
+    function scanFrame() {
+        if (!isScanning || !video.videoWidth) {
+            requestAnimationFrame(scanFrame);
+            return;
+        }
+        
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0);
+        
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        
+        try {
+            // Intentar detectar QR usando jsQR (requiere incluir la librería)
+            if (typeof jsQR !== 'undefined') {
+                const qrCode = jsQR(imageData.data, canvas.width, canvas.height);
+                if (qrCode) {
+                    console.log('✓ QR Detectado:', qrCode.data);
+                    processQRCode(qrCode.data);
+                    return; // Parar el escaneo momentáneamente después de detectar
+                }
+            } else {
+                console.log('📷 jsQR no disponible - modo de escaneo manual activo');
+            }
+
+            // Para testing: Simular QR de estudiante (solo para desarrollo)
+            // Descomenta la línea siguiente para probar con datos de ejemplo:
+            // processQRCode('{"type":"student","studentId":1,"studentCode":"EST000001","timestamp":"2024-01-01T10:00:00Z","version":"1.0"}');
+
+        } catch (error) {
+            console.error('Error detectando QR:', error);
+        }
+        
+        if (isScanning) {
+            requestAnimationFrame(scanFrame);
+        }
+    }
+    
+    video.addEventListener('loadeddata', () => {
+        scanFrame();
+    });
+}
+
+async function processQRCode(qrData) {
+    if (!selectedClassId) {
+        showError('[ERROR] Selecciona una clase primero');
+        return;
+    }
+
+    console.log('📱 QR Escaneado:', qrData);
+
+    try {
+        // PRIORIDAD: Usar el nuevo endpoint para scanner de docente
+        const response = await fetch('/api/attendance/scan-student-qr', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                claseId: selectedClassId,
+                qrData: qrData
+            })
+        });
+
+        const result = await response.json();
+
+        // Procesar resultado y agregarlo a la lista
+        if (result.success && result.asistencia) {
+            const scanResult = {
+                success: true,
+                studentName: result.asistencia.alumnoNombre,
+                studentCode: result.asistencia.alumnoCodigo,
+                estado: result.asistencia.estado,
+                metodo: result.asistencia.metodo,
+                message: result.message,
+                timestamp: result.asistencia.marcadaUtc
+            };
+
+            addScanResult(scanResult);
+            showSuccess(`✓ ${result.asistencia.alumnoNombre} (${result.asistencia.alumnoCodigo}) registrado correctamente`);
+
+            // Sonido de éxito (opcional)
+            playSuccessSound();
+
+        } else {
+            const errorResult = {
+                success: false,
+                studentName: 'Error en QR',
+                estado: 'Error',
+                message: result.message || 'QR inválido'
+            };
+
+            addScanResult(errorResult);
+            showError(`✗ ${result.message || 'Error procesando QR'}`);
+
+            // Sonido de error (opcional)
+            playErrorSound();
+        }
+
+    } catch (error) {
+        console.error('Error procesando QR:', error);
+
+        const errorResult = {
+            success: false,
+            studentName: 'Error de conexión',
+            estado: 'Error',
+            message: 'Error de red o servidor'
+        };
+
+        addScanResult(errorResult);
+        showError('✗ Error de conexión al procesar QR');
+        playErrorSound();
+    }
+}
+
+function addScanResult(result) {
+    const resultsList = document.getElementById('resultsList');
+    const resultItem = document.createElement('div');
+    resultItem.className = `result-item ${result.success ? 'success' : 'error'}`;
+    
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString();
+    
+    resultItem.innerHTML = `
+        <div class="result-info">
+            <h5>${result.studentName || 'Estudiante desconocido'}</h5>
+            <p>${result.message} - ${timeStr}</p>
+        </div>
+        <div class="result-badge ${result.estado?.toLowerCase() || 'error'}">
+            ${result.estado || 'Error'}
+        </div>
+    `;
+    
+    resultsList.insertBefore(resultItem, resultsList.firstChild);
+}
+
+function switchCamera() {
+    // Implementar cambio de cámara (frontal/trasera)
+    alert('Función de cambio de cámara en desarrollo');
+}
+
+function manualEntry() {
+    document.getElementById('manualEntryModal').style.display = 'block';
+}
+
+function closeModal() {
+    document.getElementById('manualEntryModal').style.display = 'none';
+    document.getElementById('studentCode').value = '';
+    document.getElementById('justification').value = '';
+}
+
+async function registerManual() {
+    const studentCode = document.getElementById('studentCode').value.trim();
+    const justification = document.getElementById('justification').value.trim();
+    
+    if (!studentCode) {
+        alert('Ingresa el código del estudiante');
+        return;
+    }
+    
+    if (!selectedClassId) {
+        alert('Selecciona una clase primero');
+        return;
+    }
+    
+    try {
+        // Primero buscar el alumno por código
+        const alumnoResponse = await fetch(`/api/alumnos?codigo=${encodeURIComponent(studentCode)}`);
+        const alumnos = await alumnoResponse.json();
+
+        if (!alumnos || alumnos.length === 0) {
+            throw new Error(`Estudiante con código ${studentCode} no encontrado`);
+        }
+
+        const alumno = alumnos[0];
+
+        const response = await fetch('/api/attendance/manual', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                alumnoId: alumno.id,
+                claseId: selectedClassId,
+                justificacion: justification
+            })
+        });
+        
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+            const scanResult = {
+                success: true,
+                studentName: alumno.nombre,
+                studentCode: alumno.codigo,
+                estado: 'Manual',
+                message: `Registrado manualmente: ${justification || 'Sin justificación'}`
+            };
+            addScanResult(scanResult);
+            showSuccess(`✓ ${alumno.nombre} (${alumno.codigo}) registrado manualmente`);
+            closeModal();
+        } else {
+            const errorMsg = result.message || 'Error en el registro manual';
+            const errorResult = {
+                success: false,
+                studentName: studentCode,
+                estado: 'Error',
+                message: errorMsg
+            };
+            addScanResult(errorResult);
+            showError(`✗ ${errorMsg}`);
+        }
+        
+    } catch (error) {
+        console.error('Error en registro manual:', error);
+        showError('Error en el registro manual');
+    }
+}
+
+async function loadExistingAttendance() {
+    if (!selectedClassId) return;
+    
+    try {
+        const response = await fetch(`/api/attendance/class/${selectedClassId}`);
+        const attendances = await response.json();
+        
+        attendances.forEach(attendance => {
+            const result = {
+                success: true,
+                studentName: attendance.studentName,
+                estado: attendance.estado,
+                message: `Registrado previamente a las ${new Date(attendance.marcadaUtc).toLocaleTimeString()}`
+            };
+            addScanResult(result);
+        });
+        
+    } catch (error) {
+        console.error('Error cargando asistencias:', error);
+    }
+}
+
+function showSuccess(message) {
+    console.log('✓', message);
+    showNotification(message, 'success');
+}
+
+function showError(message) {
+    console.log('✗', message);
+    showNotification(message, 'error');
+}
+
+function showNotification(message, type) {
+    // Crear notificación toast
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    notification.innerHTML = `
+        <div class="notification-content">
+            <span class="notification-icon"><i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i></span>
+            <span class="notification-message">${message}</span>
+        </div>
+    `;
+
+    // Estilos inline para la notificación
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: ${type === 'success' ? '#10b981' : '#ef4444'};
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 1000;
+        opacity: 0;
+        transform: translateX(100%);
+        transition: all 0.3s ease;
+        max-width: 400px;
+    `;
+
+    document.body.appendChild(notification);
+
+    // Animar entrada
+    setTimeout(() => {
+        notification.style.opacity = '1';
+        notification.style.transform = 'translateX(0)';
+    }, 100);
+
+    // Auto-remove después de 4 segundos
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 300);
+    }, 4000);
+}
+
+function playSuccessSound() {
+    try {
+        // Crear sonido de éxito usando Web Audio API
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+        oscillator.frequency.setValueAtTime(1000, audioContext.currentTime + 0.1);
+
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.2);
+    } catch (error) {
+        console.log('No se pudo reproducir sonido de éxito');
+    }
+}
+
+function playErrorSound() {
+    try {
+        // Crear sonido de error usando Web Audio API
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+        oscillator.frequency.setValueAtTime(200, audioContext.currentTime + 0.1);
+
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.3);
+    } catch (error) {
+        console.log('No se pudo reproducir sonido de error');
+    }
+}
+
+// Limpiar recursos al salir
+window.addEventListener('beforeunload', () => {
+    stopCamera();
+});
+
+// Modal click outside to close
+document.getElementById('manualEntryModal').addEventListener('click', (e) => {
+    if (e.target.id === 'manualEntryModal') {
+        closeModal();
+    }
+});
+
+// Inicializar cuando carga la página
+document.addEventListener('DOMContentLoaded', function() {
+    // Agregar validación en tiempo real para el input de código de estudiante
+    const studentCodeInput = document.getElementById('studentCode');
+    if (studentCodeInput) {
+        studentCodeInput.addEventListener('input', function(e) {
+            const value = e.target.value.toUpperCase();
+            e.target.value = value; // Force uppercase
+
+            // Remove invalid characters (keep only letters and numbers)
+            const cleanValue = value.replace(/[^A-Z0-9]/g, '');
+            if (cleanValue !== value) {
+                e.target.value = cleanValue;
+            }
+
+            // Validate format and provide visual feedback
+            const isValid = /^EST\d{6}$/.test(cleanValue);
+            const isPartiallyValid = /^(E|ES|EST|EST\d{1,5})$/.test(cleanValue);
+
+            if (cleanValue.length === 0) {
+                e.target.style.borderColor = '#e9ecef'; // Default
+            } else if (isValid) {
+                e.target.style.borderColor = '#27ae60'; // Green for valid
+            } else if (isPartiallyValid) {
+                e.target.style.borderColor = '#f39c12'; // Orange for in-progress
+            } else {
+                e.target.style.borderColor = '#e74c3c'; // Red for invalid
+            }
+        });
+    }
+});
+</script>

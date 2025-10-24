@@ -1,0 +1,193 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Iniciar Sesión";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"] - Registro Asistencia por QR</title>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- CSS System -->
+    <link href="~/css/variables.css" rel="stylesheet" />
+    <link href="~/css/theme-system.css" rel="stylesheet" />
+    <link href="~/css/auth.css" rel="stylesheet" />
+
+    <!-- Theme Initialization Script -->
+    <script>
+        (function() {
+            const theme = localStorage.getItem('user-theme-preference') ||
+                         (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+            document.documentElement.classList.add('theme-loading');
+        })();
+    </script>
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="bg-animation">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+
+    <!-- Theme Toggle -->
+    <button class="theme-toggle" id="themeToggle" title="Cambiar modo de color" aria-label="Cambiar tema">
+        <i class="fas fa-moon icon-moon"></i>
+        <i class="fas fa-sun icon-sun" style="display: none;"></i>
+    </button>
+
+    <!-- Login Container -->
+    <div class="auth-container">
+        <!-- Header -->
+        <div class="auth-header">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <i class="fas fa-qrcode"></i>
+                </div>
+            </div>
+            <h1 class="auth-title">Bienvenido de Nuevo</h1>
+            <p class="auth-subtitle">Sistema de Asistencia Inteligente con QR</p>
+        </div>
+
+        <!-- Body -->
+        <div class="auth-body">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    <span>@TempData["SuccessMessage"]</span>
+                </div>
+            }
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <div>
+                        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                        {
+                            <div>@error.ErrorMessage</div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <form method="post" action="/login" id="loginForm">
+                @Html.AntiForgeryToken()
+
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-envelope"></i>
+                        Correo Electrónico
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-envelope input-icon"></i>
+                        <input type="email"
+                               name="Email"
+                               class="form-input"
+                               placeholder="tu@@email.com"
+                               required
+                               autocomplete="email"
+                               value="@(Model?.Email ?? "")">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-lock"></i>
+                        Contraseña
+                    </label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-key input-icon"></i>
+                        <input type="password"
+                               name="Password"
+                               class="form-input"
+                               placeholder="••••••••"
+                               required
+                               autocomplete="current-password">
+                    </div>
+                </div>
+
+                <div class="remember-forgot">
+                    <div class="checkbox-wrapper">
+                        <input type="checkbox" name="RememberMe" id="rememberMe">
+                        <label for="rememberMe">Recordarme</label>
+                    </div>
+                    <a href="/forgot-password" class="forgot-link">
+                        ¿Olvidaste tu contraseña?
+                    </a>
+                </div>
+
+                <button type="submit" class="btn-auth" id="btnLogin">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span>Iniciar Sesión</span>
+                </button>
+            </form>
+
+            <div class="divider">
+                <span>¿No tienes una cuenta?</span>
+            </div>
+
+            <div class="auth-link-section">
+                <p>Únete a nuestra plataforma educativa</p>
+                <a href="/register" class="btn-secondary-auth">
+                    <i class="fas fa-user-plus"></i>
+                    Crear Cuenta Nueva
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('loginForm');
+            const btn = document.getElementById('btnLogin');
+
+            form.addEventListener('submit', function() {
+                btn.disabled = true;
+                btn.innerHTML = '<div class="loading-spinner"></div> <span>Iniciando sesión...</span>';
+            });
+
+            // Theme toggle functionality
+            const themeToggle = document.getElementById('themeToggle');
+            const iconMoon = themeToggle.querySelector('.icon-moon');
+            const iconSun = themeToggle.querySelector('.icon-sun');
+
+            function updateIcons() {
+                const theme = document.documentElement.getAttribute('data-theme');
+                if (theme === 'dark') {
+                    iconMoon.style.display = 'none';
+                    iconSun.style.display = 'block';
+                } else {
+                    iconMoon.style.display = 'block';
+                    iconSun.style.display = 'none';
+                }
+            }
+
+            updateIcons();
+        });
+    </script>
+
+    <!-- Theme Manager Script -->
+    <script src="~/js/theme-manager.js"></script>
+</body>
+</html>

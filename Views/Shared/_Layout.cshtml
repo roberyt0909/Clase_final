@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es" class="theme-system">
+<head>
+    @await Html.PartialAsync("_Head")
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="quantum-body">
+    @await Html.PartialAsync("_BackgroundEffects")
+
+    <!-- Navbar Refactorizado - Verdaderamente Responsive -->
+    <header class="main-header" id="mainHeader">
+        <div class="header-container">
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                @await Html.PartialAsync("_NavbarAuthenticated")
+            }
+            else
+            {
+                @await Html.PartialAsync("_NavbarGuest")
+            }
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="modern-main">
+        @RenderBody()
+    </main>
+
+    @await Html.PartialAsync("_Footer")
+
+    @await Html.PartialAsync("_LoadingOverlay")
+
+    @await Html.PartialAsync("_Scripts")
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

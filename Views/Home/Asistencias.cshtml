@@ -1,0 +1,1246 @@
+@{
+    ViewData["Title"] = "Asistencias por Clase";
+    ViewData["Subtitle"] = "Control detallado de asistencia por clase específica";
+}
+
+<style>
+    .asistencias-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+
+    .page-header {
+        margin-bottom: 32px;
+    }
+
+    .page-header h1 {
+        color: var(--text-primary);
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .filters-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 16px;
+        padding: 28px;
+        margin-bottom: 24px;
+        box-shadow: 0 10px 25px rgba(102, 126, 234, 0.15);
+    }
+
+    .tabs-container {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 24px;
+    }
+
+    .tab-btn {
+        flex: 1;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: rgba(255, 255, 255, 0.2);
+        color: var(--text-on-primary);
+        backdrop-filter: blur(10px);
+    }
+
+    .tab-btn.active {
+        background: var(--bg-primary);
+        color: #667eea;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .tab-btn:hover:not(.active) {
+        background: rgba(255, 255, 255, 0.3);
+        transform: translateY(-2px);
+    }
+
+    .panel {
+        display: none;
+    }
+
+    .panel.active {
+        display: block;
+    }
+
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+    .form-group label {
+        display: block;
+        color: var(--text-on-primary);
+        font-weight: 600;
+        margin-bottom: 8px;
+        font-size: 14px;
+    }
+
+    .form-select {
+        width: 100%;
+        max-width: 500px;
+        padding: 12px 16px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 10px;
+        font-size: 15px;
+        background: rgba(255, 255, 255, 0.95);
+        color: var(--text-primary);
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .form-select:focus {
+        outline: none;
+        border-color: white;
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+    }
+
+    .form-select:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .actions-row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-primary {
+        background: var(--bg-primary);
+        color: #667eea;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-success {
+        background: #10b981;
+        color: var(--text-on-primary);
+    }
+
+    .btn-success:hover {
+        background: #059669;
+        transform: translateY(-2px);
+    }
+
+    .btn-warning {
+        background: #f59e0b;
+        color: var(--text-on-primary);
+    }
+
+    .btn-warning:hover {
+        background: #d97706;
+        transform: translateY(-2px);
+    }
+
+    .summary-card {
+        background: linear-gradient(135deg, #f6f8fb 0%, #ffffff 100%);
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        display: none;
+    }
+
+    .summary-card.show {
+        display: block;
+    }
+
+    .summary-card h3 {
+        color: var(--text-primary);
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 16px;
+    }
+
+    .class-info-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: var(--text-on-primary);
+        padding: 16px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        font-weight: 600;
+        line-height: 1.6;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 16px;
+    }
+
+    .stat-item {
+        background: var(--bg-primary);
+        padding: 16px;
+        border-radius: 12px;
+        border-left: 4px solid;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        transition: transform 0.2s ease;
+    }
+
+    .stat-item:hover {
+        transform: translateY(-2px);
+    }
+
+    .stat-item.total { border-left-color: #667eea; }
+    .stat-item.presente { border-left-color: #10b981; }
+    .stat-item.tardanza { border-left-color: #f59e0b; }
+    .stat-item.ausente { border-left-color: #ef4444; }
+    .stat-item.excusado { border-left-color: #3b82f6; }
+    .stat-item.registraron { border-left-color: #8b5cf6; }
+
+    .stat-label {
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 4px;
+    }
+
+    .stat-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .results-container {
+        background: var(--bg-primary);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .alert {
+        padding: 20px;
+        border-radius: 12px;
+        margin: 20px 0;
+        font-weight: 500;
+    }
+
+    .alert-info {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #92400e;
+    }
+
+    .alert-loading {
+        background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+        color: #1e40af;
+    }
+
+    .alert-success {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+        font-weight: 600;
+        margin-bottom: 16px;
+    }
+
+    .alert-error {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        color: #991b1b;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .attendance-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        background: var(--bg-primary);
+    }
+
+    .attendance-table thead {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: var(--text-on-primary);
+    }
+
+    .attendance-table th {
+        padding: 14px 12px;
+        text-align: left;
+        font-weight: 600;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .attendance-table tbody tr {
+        border-bottom: 1px solid #e5e7eb;
+        transition: background-color 0.2s ease;
+    }
+
+    .attendance-table tbody tr:hover {
+        background-color: #f9fafb;
+    }
+
+    .attendance-table tbody tr.presente-row {
+        background: linear-gradient(to right, #ecfdf5 0%, #ffffff 50%);
+        border-left: 4px solid #10b981;
+    }
+
+    .attendance-table tbody tr.tardanza-row {
+        background: linear-gradient(to right, #fffbeb 0%, #ffffff 50%);
+        border-left: 4px solid #f59e0b;
+    }
+
+    .attendance-table tbody tr.ausente-row {
+        background: linear-gradient(to right, #fef2f2 0%, #ffffff 50%);
+        border-left: 4px solid #ef4444;
+    }
+
+    .attendance-table tbody tr.excusado-row {
+        background: linear-gradient(to right, #eff6ff 0%, #ffffff 50%);
+        border-left: 4px solid #3b82f6;
+    }
+
+    .attendance-table td {
+        padding: 12px;
+        color: #374151;
+    }
+
+    .code-cell {
+        font-weight: 700;
+        color: #667eea;
+        font-family: 'Courier New', monospace;
+    }
+
+    .name-cell {
+        font-weight: 600;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .status-badge.presente {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .status-badge.tardanza {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .status-badge.ausente {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .status-badge.excusado {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .btn-qr {
+        padding: 6px 12px;
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: var(--text-on-primary);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .btn-qr:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .qr-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.75);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+        backdrop-filter: blur(4px);
+    }
+
+    .qr-modal-content {
+        background: var(--bg-primary);
+        padding: 32px;
+        border-radius: 20px;
+        text-align: center;
+        max-width: 500px;
+        position: relative;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    }
+
+    .qr-modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: #ef4444;
+        color: var(--text-on-primary);
+        border: none;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+        cursor: pointer;
+        font-size: 20px;
+        font-weight: 700;
+        transition: all 0.2s ease;
+    }
+
+    .qr-modal-close:hover {
+        background: #dc2626;
+        transform: rotate(90deg);
+    }
+
+    .qr-modal h2 {
+        margin-top: 0;
+        color: var(--text-primary);
+        font-size: 1.5rem;
+        margin-bottom: 20px;
+    }
+
+    .qr-student-info {
+        background: linear-gradient(135deg, #f6f8fb 0%, #e5e7eb 100%);
+        padding: 16px;
+        border-radius: 12px;
+        margin: 20px 0;
+    }
+
+    .qr-student-name {
+        font-weight: 700;
+        font-size: 18px;
+        color: #10b981;
+        margin-bottom: 4px;
+    }
+
+    .qr-student-code {
+        color: #6b7280;
+        font-family: 'Courier New', monospace;
+        font-size: 14px;
+    }
+
+    .qr-code-box {
+        background: var(--bg-primary);
+        padding: 20px;
+        border: 3px solid #10b981;
+        border-radius: 12px;
+        display: inline-block;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+    }
+
+    .qr-code-box img {
+        width: 250px;
+        height: 250px;
+        display: block;
+    }
+
+    .qr-modal-footer {
+        color: #6b7280;
+        font-size: 14px;
+        margin-top: 20px;
+        line-height: 1.5;
+    }
+
+    @@media (max-width: 768px) {
+        .asistencias-container {
+            padding: 16px;
+        }
+
+        .filters-card {
+            padding: 20px;
+        }
+
+        .tabs-container {
+            flex-direction: column;
+        }
+
+        .form-select {
+            max-width: 100%;
+        }
+
+        .actions-row {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .attendance-table {
+            font-size: 12px;
+        }
+
+        .attendance-table th,
+        .attendance-table td {
+            padding: 8px 6px;
+        }
+
+        .qr-modal-content {
+            margin: 16px;
+            padding: 24px;
+        }
+    }
+</style>
+
+<div class="asistencias-container">
+    <div class="page-header">
+        <h1>Asistencias por Clase</h1>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filters-card">
+        <!-- Tabs -->
+        <div class="tabs-container">
+            <button id="tabClasesLibres" class="tab-btn active" onclick="cambiarTipoClase('libres')">
+                <i class="fas fa-book"></i> Clases Libres
+            </button>
+            <button id="tabClasesCurso" class="tab-btn" onclick="cambiarTipoClase('curso')">
+                <i class="fas fa-graduation-cap"></i> Clases con Curso
+            </button>
+        </div>
+
+        <!-- Panel Clases Libres -->
+        <div id="panelClasesLibres" class="panel active">
+            <div class="form-group">
+                <label for="selectorClaseLibre" class="text_label">Seleccionar Clase Libre:</label>
+                <select id="selectorClaseLibre" class="form-select">
+                    <option value="">-- Cargando clases libres... --</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Panel Clases con Curso -->
+        <div id="panelClasesCurso" class="panel">
+            <div class="form-group">
+                <label for="selectorCurso" class="text_label">1. Seleccionar Curso:</label>
+                <select id="selectorCurso" class="form-select" onchange="cargarRamosPorCurso()">
+                    <option value="">-- Seleccionar Curso --</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="selectorRamo" class="text_label">2. Seleccionar Ramo/Asignatura:</label>
+                <select id="selectorRamo" class="form-select" onchange="cargarClasesPorRamo()" disabled>
+                    <option value="">-- Primero selecciona un curso --</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="selectorClase" class="text_label">3. Seleccionar Clase:</label>
+                <select id="selectorClase" class="form-select" disabled>
+                    <option value="">-- Primero selecciona un ramo --</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="actions-row">
+            <button onclick="cargarAsistenciasPorClase()" class="btn btn-primary">
+                <i class="fas fa-chart-bar"></i> CARGAR ASISTENCIAS
+            </button>
+            <button onclick="refrescarDatos()" class="btn btn-success">
+                <i class="fas fa-sync-alt"></i> REFRESCAR
+            </button>
+            <button onclick="exportarCSV()" class="btn btn-warning">
+                <i class="fas fa-download"></i> EXPORTAR CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- Resumen -->
+    <div id="resumen" class="summary-card">
+        <h3>Resumen de la Clase</h3>
+        <div id="claseInfo" class="class-info-box"></div>
+        <div class="stats-grid">
+            <div class="stat-item total">
+                <div class="stat-label"><i class="fas fa-users"></i> Total Estudiantes</div>
+                <div class="stat-value" id="totalEstudiantes">0</div>
+            </div>
+            <div class="stat-item presente">
+                <div class="stat-label"><i class="fas fa-check-circle"></i> Presentes</div>
+                <div class="stat-value" id="totalPresentes">0</div>
+            </div>
+            <div class="stat-item tardanza">
+                <div class="stat-label"><i class="fas fa-clock"></i> Tardanzas</div>
+                <div class="stat-value" id="totalTardanzas">0</div>
+            </div>
+            <div class="stat-item ausente">
+                <div class="stat-label"><i class="fas fa-times-circle"></i> Ausentes</div>
+                <div class="stat-value" id="totalAusentes">0</div>
+            </div>
+            <div class="stat-item excusado">
+                <div class="stat-label"><i class="fas fa-file-alt"></i> Excusados</div>
+                <div class="stat-value" id="totalExcusados">0</div>
+            </div>
+            <div class="stat-item registraron">
+                <div class="stat-label"><i class="fas fa-user-check"></i> Registraron</div>
+                <div class="stat-value" id="totalConAsistencia">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resultados -->
+    <div id="asistenciasList" class="results-container">
+        <div class="alert alert-info">
+            <h3 >Selecciona una clase para ver las asistencias</h3>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+console.log('🔥 ASISTENCIAS POR CLASE SCRIPT LOADED');
+
+let tipoClaseActual = 'libres';
+
+// Función para cambiar entre tipos de clase
+function cambiarTipoClase(tipo) {
+    tipoClaseActual = tipo;
+
+    const tabLibres = document.getElementById('tabClasesLibres');
+    const tabCurso = document.getElementById('tabClasesCurso');
+    const panelLibres = document.getElementById('panelClasesLibres');
+    const panelCurso = document.getElementById('panelClasesCurso');
+
+    if (tipo === 'libres') {
+        tabLibres.classList.add('active');
+        tabCurso.classList.remove('active');
+        panelLibres.classList.add('active');
+        panelCurso.classList.remove('active');
+        cargarClasesLibres();
+    } else {
+        tabLibres.classList.remove('active');
+        tabCurso.classList.add('active');
+        panelLibres.classList.remove('active');
+        panelCurso.classList.add('active');
+        cargarCursos();
+    }
+
+    // Limpiar vista de asistencias
+    document.getElementById('asistenciasList').innerHTML = `
+        <div class="alert alert-info">
+            <h3>Selecciona una clase para ver las asistencias</h3>
+        </div>
+    `;
+    document.getElementById('resumen').classList.remove('show');
+}
+
+// Cargar clases libres (sin curso/ramo)
+async function cargarClasesLibres() {
+    const selector = document.getElementById('selectorClaseLibre');
+    selector.innerHTML = '<option value="">-- Cargando clases libres... --</option>';
+
+    try {
+        const response = await fetch('/api/clases/mis-clases');
+        const todasClases = await response.json();
+
+        // Filtrar solo clases libres (sin ramoId)
+        const clasesLibres = todasClases.filter(clase => !clase.ramoId);
+
+        selector.innerHTML = '<option value="">-- Seleccionar Clase Libre --</option>';
+
+        clasesLibres.forEach(clase => {
+            const option = document.createElement('option');
+            option.value = clase.id;
+            const fecha = new Date(clase.inicioUtc).toLocaleDateString();
+            const hora = new Date(clase.inicioUtc).toLocaleTimeString();
+            const estado = clase.activa ? 'ACTIVA' : 'CERRADA';
+            const estadoIcon = clase.activa ? '●' : '●';
+            option.textContent = `${fecha} ${hora} - ${clase.asignatura} ${estadoIcon} ${estado}`;
+            selector.appendChild(option);
+        });
+
+        console.log('[OK] Clases libres cargadas:', clasesLibres.length);
+    } catch (error) {
+        console.error('[ERROR] Error cargando clases libres:', error);
+        selector.innerHTML = '<option value="">-- Error cargando clases --</option>';
+    }
+}
+
+// Cargar cursos al iniciar
+async function cargarCursos() {
+    try {
+        const response = await fetch('/api/cursos/mis-cursos');
+        const cursos = await response.json();
+
+        const selector = document.getElementById('selectorCurso');
+        selector.innerHTML = '<option value="">-- Seleccionar Curso --</option>';
+
+        cursos.forEach(curso => {
+            const option = document.createElement('option');
+            option.value = curso.id;
+            option.textContent = `${curso.nombre} (${curso.codigo})`;
+            selector.appendChild(option);
+        });
+
+        console.log('[OK] Cursos cargados:', cursos.length);
+    } catch (error) {
+        console.error('[ERROR] Error cargando cursos:', error);
+    }
+}
+
+// Cargar ramos cuando se selecciona un curso
+async function cargarRamosPorCurso() {
+    const cursoId = document.getElementById('selectorCurso').value;
+    const selectorRamo = document.getElementById('selectorRamo');
+    const selectorClase = document.getElementById('selectorClase');
+
+    // Limpiar selectores dependientes
+    selectorRamo.innerHTML = '<option value="">-- Cargando ramos... --</option>';
+    selectorRamo.disabled = true;
+    selectorClase.innerHTML = '<option value="">-- Primero selecciona un ramo --</option>';
+    selectorClase.disabled = true;
+
+    if (!cursoId) {
+        selectorRamo.innerHTML = '<option value="">-- Primero selecciona un curso --</option>';
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/ramos/curso/${cursoId}`);
+        const ramos = await response.json();
+
+        selectorRamo.innerHTML = '<option value="">-- Seleccionar Ramo/Asignatura --</option>';
+
+        ramos.forEach(ramo => {
+            const option = document.createElement('option');
+            option.value = ramo.id;
+            option.textContent = `${ramo.nombre} (${ramo.codigo})`;
+            selectorRamo.appendChild(option);
+        });
+
+        selectorRamo.disabled = false;
+        console.log('[OK] Ramos cargados:', ramos.length);
+    } catch (error) {
+        console.error('[ERROR] Error cargando ramos:', error);
+        selectorRamo.innerHTML = '<option value="">-- Error cargando ramos --</option>';
+    }
+}
+
+// Cargar clases cuando se selecciona un ramo
+async function cargarClasesPorRamo() {
+    const ramoId = document.getElementById('selectorRamo').value;
+    const selectorClase = document.getElementById('selectorClase');
+
+    selectorClase.innerHTML = '<option value="">-- Cargando clases... --</option>';
+    selectorClase.disabled = true;
+
+    if (!ramoId) {
+        selectorClase.innerHTML = '<option value="">-- Primero selecciona un ramo --</option>';
+        return;
+    }
+
+    try {
+        // Obtener mis clases (del docente logueado) y filtrar por ramoId
+        const response = await fetch('/api/clases/mis-clases');
+        const todasClases = await response.json();
+        const clases = todasClases.filter(clase => clase.ramoId == ramoId);
+
+        selectorClase.innerHTML = '<option value="">-- Seleccionar Clase --</option>';
+
+        clases.forEach(clase => {
+            const option = document.createElement('option');
+            option.value = clase.id;
+            const fecha = new Date(clase.inicioUtc).toLocaleDateString();
+            const hora = new Date(clase.inicioUtc).toLocaleTimeString();
+            const estado = clase.activa ? 'ACTIVA' : 'CERRADA';
+            const estadoIcon = clase.activa ? '●' : '●';
+            option.textContent = `${fecha} ${hora} - ${clase.asignatura} ${estadoIcon} ${estado}`;
+            selectorClase.appendChild(option);
+        });
+
+        selectorClase.disabled = false;
+        console.log('[OK] Clases cargadas:', clases.length);
+    } catch (error) {
+        console.error('[ERROR] Error cargando clases:', error);
+        selectorClase.innerHTML = '<option value="">-- Error cargando clases --</option>';
+    }
+}
+
+async function cargarAsistenciasPorClase() {
+    let claseId = null;
+
+    // Obtener el ID de la clase según el tipo actual
+    if (tipoClaseActual === 'libres') {
+        claseId = document.getElementById('selectorClaseLibre').value;
+        if (!claseId) {
+            alert('Por favor selecciona una clase libre específica');
+            return;
+        }
+    } else {
+        claseId = document.getElementById('selectorClase').value;
+        if (!claseId) {
+            alert('Por favor selecciona una clase específica');
+            return;
+        }
+    }
+
+    const container = document.getElementById('asistenciasList');
+    container.innerHTML = '<div class="alert alert-loading"><i class="fas fa-spinner fa-spin"></i> CARGANDO ASISTENCIAS DE LA CLASE...</div>';
+
+    try {
+        console.log('📡 Fetching data for clase:', claseId);
+
+        // Obtener datos de la clase, estudiantes del curso y asistencias de la clase
+        const [claseResponse, asistenciasResponse] = await Promise.all([
+            fetch(`/api/clases/${claseId}`),
+            fetch(`/api/clases/${claseId}/asistencias`)
+        ]);
+
+        if (!claseResponse.ok) {
+            const errorDetail = await claseResponse.text();
+            console.error('[ERROR] Error response from /api/clases/' + claseId + ':', errorDetail);
+            throw new Error(`Error al cargar clase: ${claseResponse.status} ${claseResponse.statusText}\nDetalle: ${errorDetail}`);
+        }
+
+        if (!asistenciasResponse.ok) {
+            const errorDetail = await asistenciasResponse.text();
+            console.error('[ERROR] Error response from /api/clases/' + claseId + '/asistencias:', errorDetail);
+            throw new Error(`Error al cargar asistencias: ${asistenciasResponse.status} ${asistenciasResponse.statusText}\nDetalle: ${errorDetail}`);
+        }
+
+        const clase = await claseResponse.json();
+        const asistenciasClase = await asistenciasResponse.json();
+
+        let estudiantes = [];
+        let esClaseLibre = !clase.ramoId;
+
+        if (esClaseLibre) {
+            // Para clases libres, no hay estudiantes "matriculados" específicos
+            // Los estudiantes son los que han registrado asistencia
+            estudiantes = asistenciasClase.map(asistencia => ({
+                id: asistencia.alumnoId,
+                codigo: asistencia.codigo,
+                nombre: asistencia.nombre
+            }));
+        } else {
+            // Obtener estudiantes del curso (lógica existente)
+            const ramoResponse = await fetch(`/api/ramos/${clase.ramoId}`);
+            const ramo = await ramoResponse.json();
+            const estudiantesResponse = await fetch(`/api/cursos/${ramo.cursoId}/alumnos`);
+            const alumnoCursoData = await estudiantesResponse.json();
+
+            // Obtener datos completos de cada alumno
+            const estudiantesCompletos = await Promise.all(
+                alumnoCursoData.map(async (ac) => {
+                    try {
+                        const alumnoResponse = await fetch(`/api/alumnos/${ac.alumnoId}`);
+                        const alumnoCompleto = await alumnoResponse.json();
+                        return {
+                            ...alumnoCompleto,
+                            id: ac.alumnoId,
+                            inscripcionId: ac.id,
+                            fechaInscripcion: ac.fechaInscripcion
+                        };
+                    } catch (error) {
+                        console.error(`Error obteniendo datos del alumno ${ac.alumnoId}:`, error);
+                        return {
+                            id: ac.alumnoId,
+                            nombre: ac.alumnoNombre,
+                            codigo: `ALU-${ac.alumnoId}`,
+                            email: 'No disponible',
+                            inscripcionId: ac.id,
+                            fechaInscripcion: ac.fechaInscripcion
+                        };
+                    }
+                })
+            );
+            estudiantes = estudiantesCompletos;
+        }
+
+        console.log('📊 Datos recibidos:', {
+            clase: clase,
+            estudiantes: estudiantes,
+            asistencias: asistenciasClase
+        });
+
+        console.log('📚 Estudiantes del curso:', estudiantes.length);
+        console.log('📋 Asistencias de la clase:', asistenciasClase.length);
+
+        // LOG DETALLADO: Ver estructura exacta de los primeros estudiantes
+        if (estudiantes.length > 0) {
+            console.log('🔍 Estructura del primer estudiante:', estudiantes[0]);
+            console.log('🔍 Todas las propiedades del primer estudiante:', Object.keys(estudiantes[0]));
+        }
+
+        if (asistenciasClase.length > 0) {
+            console.log('🔍 Estructura de la primera asistencia:', asistenciasClase[0]);
+            console.log('🔍 Todas las propiedades de la primera asistencia:', Object.keys(asistenciasClase[0]));
+        }
+
+        // Función para convertir estado a string para mostrar
+        function estadoToString(estado) {
+            if (typeof estado === 'number') {
+                switch(estado) {
+                    case 1: return 'PRESENTE';
+                    case 2: return 'TARDANZA';
+                    case 3: return 'AUSENTE';
+                    case 4: return 'EXCUSADO';
+                    case 5: return 'PENDIENTE';
+                    default: return 'DESCONOCIDO';
+                }
+            }
+            return estado || 'DESCONOCIDO';
+        }
+
+        // Función para obtener valor de campo con múltiples posibilidades
+        function obtenerCampo(obj, ...campos) {
+            for (const campo of campos) {
+                if (obj && obj[campo] !== undefined && obj[campo] !== null) {
+                    return obj[campo];
+                }
+            }
+            return null;
+        }
+
+        // Crear lista completa de estudiantes para esta clase específica
+        const listaCompleta = estudiantes.map(estudiante => {
+            // Buscar si el estudiante tiene asistencia en esta clase específica
+            const estudianteId = obtenerCampo(estudiante, 'id', 'Id', 'alumnoId', 'AlumnoId');
+            const asistenciaEstudiante = asistenciasClase.find(a =>
+                obtenerCampo(a, 'alumnoId', 'AlumnoId') === estudianteId
+            );
+
+            // Obtener datos del estudiante con múltiples opciones de nombres de campo
+            const codigoEstudiante = obtenerCampo(estudiante, 'codigo', 'Codigo', 'codigoAlumno', 'CodigoAlumno') || 'SIN-CÓDIGO';
+            const nombreEstudiante = obtenerCampo(estudiante, 'nombre', 'Nombre', 'nombreCompleto', 'NombreCompleto') || 'SIN-NOMBRE';
+            const emailEstudiante = obtenerCampo(estudiante, 'email', 'Email', 'correo', 'Correo');
+
+            console.log(`🎯 Estudiante procesado:`, {
+                original: estudiante,
+                id: estudianteId,
+                codigo: codigoEstudiante,
+                nombre: nombreEstudiante,
+                email: emailEstudiante,
+                asistencia: asistenciaEstudiante
+            });
+
+            if (!asistenciaEstudiante) {
+                // El estudiante NO registró asistencia en esta clase
+                return {
+                    id: estudianteId,
+                    codigo: codigoEstudiante,
+                    nombre: nombreEstudiante,
+                    email: emailEstudiante,
+                    estado: 'AUSENTE',
+                    estadoDisplay: 'AUSENTE',
+                    tieneAsistencia: false,
+                    fechaRegistro: null,
+                    horaRegistro: null,
+                    minutosRetraso: 0,
+                    metodoRegistro: null,
+                    color: '#ffebee' // rojo claro
+                };
+            }
+
+            // El estudiante SÍ registró asistencia
+            const estado = obtenerCampo(asistenciaEstudiante, 'estado', 'Estado');
+            let estadoTexto = estadoToString(estado);
+            let color = '#e8f5e8'; // verde claro por defecto
+
+            // Asignar colores según estado
+            if (estado === 2 || estadoTexto === 'TARDANZA') {
+                color = '#fff3e0'; // naranja claro
+            } else if (estado === 3 || estadoTexto === 'AUSENTE') {
+                color = '#ffebee'; // rojo claro
+            } else if (estado === 4 || estadoTexto === 'EXCUSADO') {
+                color = '#e1f5fe'; // azul claro
+            }
+
+            const marcadaUtc = obtenerCampo(asistenciaEstudiante, 'marcadaUtc', 'MarcadaUtc', 'fechaHoraRegistro', 'FechaHoraRegistro');
+            const fechaRegistro = marcadaUtc ? new Date(marcadaUtc) : null;
+
+            return {
+                id: estudianteId,
+                codigo: codigoEstudiante,
+                nombre: nombreEstudiante,
+                email: emailEstudiante,
+                estado: estadoTexto,
+                estadoDisplay: estadoTexto,
+                tieneAsistencia: true,
+                fechaRegistro: fechaRegistro ? fechaRegistro.toLocaleDateString() : 'N/A',
+                horaRegistro: fechaRegistro ? fechaRegistro.toLocaleTimeString() : 'N/A',
+                minutosRetraso: obtenerCampo(asistenciaEstudiante, 'minutosRetraso', 'MinutosRetraso') || 0,
+                metodoRegistro: obtenerCampo(asistenciaEstudiante, 'metodo', 'Metodo', 'metodoRegistro', 'MetodoRegistro') || 'No especificado',
+                asistenciaCompleta: asistenciaEstudiante,
+                color: color
+            };
+        });
+
+        // LOG: Ver la lista completa procesada
+        console.log('📝 Lista completa procesada:', listaCompleta);
+        if (listaCompleta.length > 0) {
+            console.log('📝 Primer estudiante procesado:', listaCompleta[0]);
+        }
+
+        // Calcular estadísticas
+        const totalEstudiantes = listaCompleta.length;
+        const totalPresentes = listaCompleta.filter(e => e.estado === 'PRESENTE').length;
+        const totalTardanzas = listaCompleta.filter(e => e.estado === 'TARDANZA').length;
+        const totalAusentes = listaCompleta.filter(e => e.estado === 'AUSENTE').length;
+        const totalExcusados = listaCompleta.filter(e => e.estado === 'EXCUSADO').length;
+        const totalConAsistencia = listaCompleta.filter(e => e.tieneAsistencia).length;
+        
+        // Mostrar información de la clase
+        const fechaClase = new Date(clase.inicioUtc);
+        const tipoClaseTexto = esClaseLibre ? '<i class="fas fa-book"></i> CLASE LIBRE' : '<i class="fas fa-graduation-cap"></i> CLASE CON CURSO';
+        document.getElementById('claseInfo').innerHTML = `
+            ${tipoClaseTexto} | <i class="fas fa-school"></i> ${clase.asignatura || clase.nombreCompleto} |
+            <i class="fas fa-calendar-alt"></i> ${fechaClase.toLocaleDateString()} |
+            <i class="fas fa-clock"></i> ${fechaClase.toLocaleTimeString()} |
+            ${clase.activa ? '<i class="fas fa-circle" style="color: var(--success);"></i> ACTIVA' : '<i class="fas fa-circle" style="color: var(--danger);"></i> CERRADA'}
+            ${esClaseLibre ? ' | <i class="fas fa-exclamation-triangle"></i> Los estudiantes se registran escaneando QR' : ''}
+        `;
+
+        // Mostrar resumen
+        document.getElementById('totalEstudiantes').textContent = totalEstudiantes;
+        document.getElementById('totalPresentes').textContent = totalPresentes;
+        document.getElementById('totalTardanzas').textContent = totalTardanzas;
+        document.getElementById('totalAusentes').textContent = totalAusentes;
+        document.getElementById('totalExcusados').textContent = totalExcusados;
+        document.getElementById('totalConAsistencia').textContent = totalConAsistencia;
+        document.getElementById('resumen').classList.add('show');
+
+        // Función para convertir método enum a texto
+        function metodoToString(metodo) {
+            if (typeof metodo === 'number') {
+                switch(metodo) {
+                    case 1: return 'QR Estudiante';
+                    case 2: return 'QR Docente';
+                    case 3: return 'Manual';
+                    case 4: return 'Auto Ausente';
+                    default: return 'Desconocido';
+                }
+            }
+            return metodo || 'N/A';
+        }
+
+        // Generar tabla moderna
+        let html = `
+            <div class="alert alert-success">
+                [OK] LISTA COMPLETA DE LA CLASE: ${totalEstudiantes} estudiantes
+            </div>
+            <div class="table-wrapper">
+                <table class="attendance-table">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nombre Completo</th>
+                            <th>Estado</th>
+                            <th>Fecha Registro</th>
+                            <th>Hora Registro</th>
+                            <th>Min. Retraso</th>
+                            <th>Método</th>
+                            <th>Email</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        listaCompleta.forEach(estudiante => {
+            const estadoClass = estudiante.estado.toLowerCase();
+            const codigoDisplay = estudiante.codigo && estudiante.codigo !== 'N/A' ? estudiante.codigo : 'SIN-CÓDIGO';
+            const nombreDisplay = estudiante.nombre && estudiante.nombre !== 'N/A' ? estudiante.nombre : 'SIN-NOMBRE';
+            const emailDisplay = estudiante.email ? estudiante.email : 'No registrado';
+            const fechaDisplay = estudiante.fechaRegistro && estudiante.fechaRegistro !== 'N/A' ? estudiante.fechaRegistro : 'No registró';
+            const horaDisplay = estudiante.horaRegistro && estudiante.horaRegistro !== 'N/A' ? estudiante.horaRegistro : 'N/A';
+
+            html += `
+                <tr class="${estadoClass}-row">
+                    <td class="code-cell">${codigoDisplay}</td>
+                    <td>
+                        <div class="name-cell">
+                            <span>${nombreDisplay}</span>
+                            <button onclick="mostrarQREstudiante(${estudiante.id}, '${nombreDisplay.replace(/'/g, "\\'")}', '${codigoDisplay}')"
+                                    class="btn-qr"
+                                    title="Ver QR para escanear">
+                                <i class="fas fa-qrcode"></i> QR
+                            </button>
+                        </div>
+                    </td>
+                    <td style="text-align: center;">
+                        <span class="status-badge ${estadoClass}">${estudiante.estadoDisplay}</span>
+                    </td>
+                    <td style="text-align: center;">${fechaDisplay}</td>
+                    <td style="text-align: center;">${horaDisplay}</td>
+                    <td style="text-align: center;">${estudiante.minutosRetraso} min</td>
+                    <td style="text-align: center;">${metodoToString(estudiante.metodoRegistro)}</td>
+                    <td>${emailDisplay}</td>
+                </tr>
+            `;
+        });
+
+        html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        container.innerHTML = html;
+        
+        console.log('[OK] LISTA COMPLETA RENDERIZADA');
+        
+    } catch (error) {
+        console.error('[ERROR] ERROR:', error);
+        container.innerHTML = '<div class="alert alert-error">[ERROR] ERROR: ' + error.message + '</div>';
+    }
+}
+
+// Funciones de utilidad adicionales
+function refrescarDatos() {
+    let claseId = null;
+
+    if (tipoClaseActual === 'libres') {
+        claseId = document.getElementById('selectorClaseLibre').value;
+    } else {
+        claseId = document.getElementById('selectorClase').value;
+    }
+
+    if (claseId) {
+        cargarAsistenciasPorClase();
+    }
+}
+
+function exportarCSV() {
+    let claseId = null;
+
+    if (tipoClaseActual === 'libres') {
+        claseId = document.getElementById('selectorClaseLibre').value;
+    } else {
+        claseId = document.getElementById('selectorClase').value;
+    }
+
+    if (!claseId) {
+        alert('Por favor selecciona una clase específica primero');
+        return;
+    }
+
+    // Abrir CSV COMPLETO de asistencias de la clase
+    window.open(`/api/asistencias/clase/${claseId}/csv-completo`, '_blank');
+}
+
+// Inicializar la vista
+setTimeout(() => {
+    // Por defecto, cargar clases libres primero
+    cargarClasesLibres();
+}, 500);
+
+// Auto-refrescar cada 30 segundos si hay una clase seleccionada
+setInterval(() => {
+    let claseId = null;
+
+    if (tipoClaseActual === 'libres') {
+        claseId = document.getElementById('selectorClaseLibre').value;
+    } else {
+        claseId = document.getElementById('selectorClase').value;
+    }
+
+    if (claseId) {
+        console.log('🔄 Auto-refrescando datos...');
+        refrescarDatos();
+    }
+}, 30000);
+
+// Función para mostrar el QR del estudiante en un modal
+async function mostrarQREstudiante(estudianteId, nombre, codigo) {
+    try {
+        // Obtener el QR del estudiante
+        const response = await fetch(`/api/alumnos/${estudianteId}/qr`);
+        if (!response.ok) throw new Error('Error al cargar QR');
+
+        const data = await response.json();
+
+        // Crear modal
+        const modal = document.createElement('div');
+        modal.id = 'qrModal';
+        modal.className = 'qr-modal';
+
+        modal.innerHTML = `
+            <div class="qr-modal-content">
+                <button onclick="cerrarModalQR()" class="qr-modal-close">✕</button>
+                <h2>QR para Escanear</h2>
+                <div class="qr-student-info">
+                    <div class="qr-student-name">${nombre}</div>
+                    <div class="qr-student-code">${codigo}</div>
+                </div>
+                <div class="qr-code-box">
+                    <img src="data:image/png;base64,${data.qrCode}" alt="QR ${nombre}">
+                </div>
+                <p class="qr-modal-footer">
+                    Escanea este QR con tu dispositivo para registrar al estudiante
+                </p>
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        // Cerrar al hacer clic fuera del contenido
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                cerrarModalQR();
+            }
+        });
+
+    } catch (error) {
+        console.error('[ERROR] Error mostrando QR:', error);
+        alert('Error al cargar el código QR del estudiante');
+    }
+}
+
+function cerrarModalQR() {
+    const modal = document.getElementById('qrModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+// Cerrar modal con tecla ESC
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        cerrarModalQR();
+    }
+});
+</script>
+
+}
